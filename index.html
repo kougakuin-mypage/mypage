@@ -367,7 +367,23 @@
   .dk-tile.big.go{background:var(--navy);border-color:var(--navy)}
   .dk-tile.big.go .k,.dk-tile.big.go .v,.dk-tile.big.go .h{color:#fff}
   .cd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;align-items:start}
-  @media (max-width:899px){.cd{grid-template-columns:1fr}}
+  @media (max-width:1000px){.cd{grid-template-columns:1fr}}   /* 以前は899px */
+  /* 11/27 版60：iPad（幅744〜1100px）でも左メニューの形で使えるように、少し詰める */
+  @media (max-width:1100px){
+    .dk-side{width:196px;flex-basis:196px;padding:16px 10px}
+    .dk-nav button{font-size:14px;padding:9px 10px;gap:8px}
+    .dk-who{font-size:16px}
+    .dk-main{padding:18px 18px 40px}
+    .dk-head{flex-wrap:wrap;gap:4px 12px}
+    .dk-tiles{grid-template-columns:repeat(2,1fr)}
+    .dk-2,.md-2{grid-template-columns:1fr}
+    .rk-b{grid-template-columns:minmax(0,1fr)}
+    .rk-right{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .rk-b .phone{width:100%;max-width:280px}
+    .dk-cal{gap:5px}.dk-cal-h{gap:5px}
+    .dk-cal li{padding:6px 6px;min-height:84px}
+    .dk-days{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+  }
   .cd-q{width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:12px 14px;border:2px solid var(--line);border-radius:12px}
   .cd-q:focus{outline:none;border-color:var(--navy)}
   .cd-depts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
@@ -1034,10 +1050,10 @@ async function openRenraku(){
   try{ const r = await api('renraku_init'); if (!r.ok) throw new Error(r.error); rkMerge(k, r); renderRenraku(); rkQuota(); }
   catch(e){ app.innerHTML = rkHead() + '<div class="wrap"><div class="err">' + esc(String(e && e.message ? e.message : e)) + '</div></div>'; }
 }
-const PAGE_VER = '2026-11-26 版59';   // 以前：'2026-11-19 版58'
+const PAGE_VER = '2026-11-27 版60';   // 以前：'2026-11-26 版59'（版60：iPadもPCと同じ画面に）
 //   // 画面の版（直したらここを変える）
 // ---------- 11/19 版54：PCの先生の画面（左にメニュー・右に中身） ----------
-function isDesk(){ try { return document.body.dataset.mode === 'teacher' && !state.peek && window.matchMedia('(min-width: 900px)').matches; } catch(_) { return false; } }
+function isDesk(){ try { return document.body.dataset.mode === 'teacher' && !state.peek && window.matchMedia('(min-width: 744px)').matches; } catch(_) { return false; } }   // 11/27 版60：iPad（縦744px〜）もPCと同じ画面にする（以前は900px以上だけ）
 let deskTimer = null, deskWas = null;
 window.addEventListener('resize', () => { clearTimeout(deskTimer); deskTimer = setTimeout(() => {
   const now = isDesk(); if (deskWas === null) { deskWas = now; return; }
