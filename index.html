@@ -1100,7 +1100,7 @@ async function openRenraku(){
   try{ const r = await api('renraku_init'); if (!r.ok) throw new Error(r.error); rkMerge(k, r); renderRenraku(); rkQuota(); }
   catch(e){ app.innerHTML = rkHead() + '<div class="wrap"><div class="err">' + esc(String(e && e.message ? e.message : e)) + '</div></div>'; }
 }
-const PAGE_VER = '2026-12-03 版63（出席管理アプリの左メニューから、行き先を決めて開ける）';   // 以前：'2026-11-26 版59'（版60：iPadもPCと同じ画面に）
+const PAGE_VER = '2026-12-03 版64（先生の画面を開くのを速く：前の中身をすぐ出す）';   // 以前：'2026-11-26 版59'（版60：iPadもPCと同じ画面に）
 //   // 画面の版（直したらここを変える）
 // ---------- 11/19 版54：PCの先生の画面（左にメニュー・右に中身） ----------
 function isDesk(){ try { return document.body.dataset.mode === 'teacher' && !state.peek && window.matchMedia('(min-width: 744px)').matches; } catch(_) { return false; } }   // 11/27 版60：iPad（縦744px〜）もPCと同じ画面にする（以前は900px以上だけ）
@@ -1756,25 +1756,53 @@ function webGone(msg){
   document.body.dataset.mode = 'teacher';
   center('<div style="font-weight:700;font-size:17px">先生用の画面</div><div style="color:#5b6878;font-size:14.5px;max-width:360px">' + esc(msg || '出席管理アプリのホームの「📱 保護者連絡・補習」から開いてください。') + '</div>');
 }
+// 12/3 版64：先生の画面を開くのを速く
+//   ・前に開いたときの中身をこのパソコンに覚えておき、まずそれをすぐ出す（右下に「更新しています」）→ 新しい中身が届いたら入れ替える
+//   ・前のログインが残っていれば、ログイン（通行証の確認）と中身の読み込みを同時に始める
+//   旧（版63まで）：ログイン → 中身の読み込み、を順番に待ってから表示していた（10秒ほど白い画面）
+function tCacheRead(){ try { return JSON.parse(localStorage.getItem('mypage_teacher_last') || 'null'); } catch(_) { return null; } }
+function tCacheSave(r){ try { localStorage.setItem('mypage_teacher_last', JSON.stringify(r)); } catch(_) {} }
+function tCacheDrop(){ try { localStorage.removeItem('mypage_teacher_last'); localStorage.removeItem('mypage_teacher_sess'); } catch(_) {} }
+function webGoFirst(){ const goP = QS.get('p'); if (goP && isDesk() && ['wait', 'book', 'two', 'renraku', 'mendan', 'code'].indexOf(goP) >= 0) { try { dkGo(goP); } catch (_) {} } }
 async function webBoot(){
   document.body.dataset.mode = 'teacher'; document.body.classList.add('web');
+  let badge = null, shown = false;
   try{
-    if (QS.get('pass')) {
-      WEB = { sess: '' };
-      const r = await api('teacher_login', { pass: QS.get('pass') });
-      history.replaceState(null, '', location.pathname + '?t=1');
-      if (!r.ok) return webGone(r.error);
-      WEB.sess = r.sess; try { localStorage.setItem('mypage_teacher_sess', r.sess); } catch(_) {}
-    } else {
-      const s = webSess(); if (!s) return webGone(); WEB = { sess: s };
+    const s0 = webSess(), cached = s0 ? tCacheRead() : null;
+    if (cached && cached.teacher) {   // 前の中身をすぐ出す
+      window.__ver = cached.ver || ''; state.data = cached; state.idx = 0; renderTeacher(); webGoFirst(); shown = true;
+      badge = document.createElement('div'); badge.className = 'refresh'; badge.textContent = '最新の内容に更新しています…'; document.body.appendChild(badge);
     }
-    center('<div class="spinner"></div><div>読み込んでいます…</div>');
-    const r = await api('me');
-    if (!r.ok) { if (/LOGIN/.test(r.error || '')) { try { localStorage.removeItem('mypage_teacher_sess'); } catch(_) {} return webGone(String(r.error).replace(/^LOGIN：?/, '')); } return showError(r.error); }
-    window.__ver = r.ver || ''; state.data = r; state.idx = 0; renderTeacher();
-    // 12/3 版63：出席管理アプリの左メニューから開いたときは、その画面（補習の予約・承認／補習できる日／連絡／三者面談／登録コード）を最初に出す
-    const goP = QS.get('p'); if (goP && isDesk() && ['wait', 'book', 'two', 'renraku', 'mendan', 'code'].indexOf(goP) >= 0) { try { dkGo(goP); } catch (_) {} }
-  }catch(e){ showError('通信がうまくいきませんでした。もう一度お試しください。'); }
+    let meP = null;
+    if (QS.get('pass')) {
+      WEB = { sess: s0 || '' };   // 通行証でのログインも、WEB（先生の画面）の形で送る
+      if (s0) meP = api('me').catch(() => null);   // 前のログインで、中身の読み込みを先に始める
+      const loginP = api('teacher_login', { pass: QS.get('pass') });
+      const lr = await loginP;
+      history.replaceState(null, '', location.pathname + '?t=1' + (QS.get('p') ? '&p=' + encodeURIComponent(QS.get('p')) : ''));
+      if (!lr.ok) { tCacheDrop(); if (badge) badge.remove(); return webGone(lr.error); }
+      try { localStorage.setItem('mypage_teacher_sess', lr.sess); } catch(_) {}
+      let r = meP ? await meP : null;
+      WEB = { sess: lr.sess };
+      if (!r || !r.ok) { if (!shown) center('<div class="spinner"></div><div>読み込んでいます…</div>'); r = await api('me'); }
+      return webApply(r, shown, badge);
+    }
+    if (!s0) return webGone();
+    WEB = { sess: s0 };
+    if (!shown) center('<div class="spinner"></div><div>読み込んでいます…</div>');
+    return webApply(await api('me'), shown, badge);
+  }catch(e){ if (badge) badge.remove(); if (!shown) showError('通信がうまくいきませんでした。もう一度お試しください。'); }
+}
+function webApply(r, shown, badge){
+  if (badge) badge.remove();
+  if (!r.ok) { if (/LOGIN/.test(r.error || '')) { tCacheDrop(); return webGone(String(r.error).replace(/^LOGIN：?/, '')); } return shown ? null : showError(r.error); }
+  tCacheSave(r);
+  window.__ver = r.ver || ''; state.data = r; state.idx = 0;
+  if (!shown) { renderTeacher(); webGoFirst(); return; }
+  // すでに前の中身を出しているとき：書きかけの連絡・登録コードの画面は、そのまま（打った文字を消さない）。それ以外は描き直す
+  const tp = state.tpage;
+  if (tp === 'renraku' || tp === 'code') return;
+  if (isDesk() && tp && tp !== 'home') { try { dkGo(tp); } catch (_) { renderTeacher(); } } else renderTeacher();
 }
 if (QS.get('pass') || QS.get('t')) webBoot();
 else liff.init({ liffId: LIFF_ID }).then(() => {
