@@ -435,7 +435,7 @@
 
   /* ===== 12/3 版61：先生の画面を、出席管理アプリと同じ「案A（すっきり・グレー＋青1色）」の見た目に =====
      旧：紺の左メニュー・角の大きく丸いカード。保護者・学生の画面（LINEで開く方）は今までどおり */
-  body[data-mode="teacher"]{--navy:#2f5bd3;--navy-2:#2a52bd;--navy-soft:#dbe4f8;--ink:#1f2937;--sub:#6b7280;--line:#cdd3dc;--bg:#dde1e7}
+  body[data-mode="teacher"]{--navy:#2f5bd3;--navy-2:#2a52bd;--navy-soft:#dbe4f8;--ink:#1f2937;--sub:#6b7280;--line:#bcc4d0;--bg:#c5ccd7}   /* 12/3 版62：背景をもう一段濃く（旧 版61：--line:#cdd3dc;--bg:#dde1e7。先生方のPCでは白に見えたため） */
   body[data-mode="teacher"] .card{border-radius:8px;box-shadow:0 1px 2px rgba(15,23,42,.06)}
   body[data-mode="teacher"] .card h2{color:var(--ink);font-weight:600}
   body[data-mode="teacher"] .card h2 .ic{background:#fff;border:1px solid var(--line);color:#4b5563}
@@ -459,17 +459,25 @@
   .dk-tile.alert{border-color:#e0a63c;background:#fbf1dd}.dk-tile.alert .v{color:#a8650b}
   .dk-tile.big.go{background:var(--navy);border-color:var(--navy)}
   .dk-cal li{border-radius:8px}.dk-cal li .dn{color:var(--ink)}
+  /* 12/3 版62：左のメニューは濃い紺にして、画面を引きしめる（版61は白） */
+  .dk-side{background:#1b2636;color:#fff;border-right:0}
+  .dk-school{color:#93a1b5}.dk-who small{color:#93a1b5}
+  .dk-nav button{color:#cbd5e1}.dk-nav button:hover{background:rgba(255,255,255,.07)}
+  .dk-nav button[aria-current="page"]{background:#2f5bd3;color:#fff}
+  .dk-nav a{color:#cbd5e1;border-color:rgba(255,255,255,.2)}.dk-nav a:hover{background:rgba(255,255,255,.07)}
+  .dk-foot{color:#93a1b5}.dk-foot button{color:#cbd5e1}
   .dk-nav .sn{display:none}
   /* 12/3 版61：iPadを縦にしたとき（幅744〜1023px）は、左のメニューを下のタブにする（中身を幅いっぱいに使う）
      旧（版60）：縦のiPadでも左メニューで、中身が細く押し込まれていた */
   @media (min-width:744px) and (max-width:1023px){
     .dk{display:block}
-    .dk-side{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;height:auto;max-height:none;flex-direction:row;padding:0 0 env(safe-area-inset-bottom);border-right:0;border-top:1px solid var(--line);z-index:60}
+    .dk-side{background:#fff;color:var(--ink);position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;height:auto;max-height:none;flex-direction:row;padding:0 0 env(safe-area-inset-bottom);border-right:0;border-top:1px solid var(--line);z-index:60}
     .dk-school,.dk-who,.dk-foot{display:none}
     .dk-nav{margin:0;flex-direction:row;width:100%;gap:0}
     .dk-nav button{flex:1;flex-direction:column;justify-content:center;gap:3px;font-size:11px;padding:8px 2px 9px;border-radius:0;text-align:center;position:relative;min-width:0}
     .dk-nav button svg{width:21px;height:21px}
     .dk-nav .ln{display:none}.dk-nav .sn{display:block}
+    .dk-nav button{color:#4b5563}.dk-nav button[aria-current="page"]{background:var(--navy-soft);color:var(--navy)}
     .dk-nav .n{position:absolute;top:4px;left:calc(50% + 6px);margin:0;font-size:10px;padding:0 6px}
     .dk-nav a{display:none}
     .dk-main{padding:18px 18px 96px}
@@ -1092,7 +1100,7 @@ async function openRenraku(){
   try{ const r = await api('renraku_init'); if (!r.ok) throw new Error(r.error); rkMerge(k, r); renderRenraku(); rkQuota(); }
   catch(e){ app.innerHTML = rkHead() + '<div class="wrap"><div class="err">' + esc(String(e && e.message ? e.message : e)) + '</div></div>'; }
 }
-const PAGE_VER = '2026-12-03 版61（先生の画面を案Aの見た目に・iPad縦は下のタブ）';   // 以前：'2026-11-26 版59'（版60：iPadもPCと同じ画面に）
+const PAGE_VER = '2026-12-03 版63（出席管理アプリの左メニューから、行き先を決めて開ける）';   // 以前：'2026-11-26 版59'（版60：iPadもPCと同じ画面に）
 //   // 画面の版（直したらここを変える）
 // ---------- 11/19 版54：PCの先生の画面（左にメニュー・右に中身） ----------
 function isDesk(){ try { return document.body.dataset.mode === 'teacher' && !state.peek && window.matchMedia('(min-width: 744px)').matches; } catch(_) { return false; } }   // 11/27 版60：iPad（縦744px〜）もPCと同じ画面にする（以前は900px以上だけ）
@@ -1764,6 +1772,8 @@ async function webBoot(){
     const r = await api('me');
     if (!r.ok) { if (/LOGIN/.test(r.error || '')) { try { localStorage.removeItem('mypage_teacher_sess'); } catch(_) {} return webGone(String(r.error).replace(/^LOGIN：?/, '')); } return showError(r.error); }
     window.__ver = r.ver || ''; state.data = r; state.idx = 0; renderTeacher();
+    // 12/3 版63：出席管理アプリの左メニューから開いたときは、その画面（補習の予約・承認／補習できる日／連絡／三者面談／登録コード）を最初に出す
+    const goP = QS.get('p'); if (goP && isDesk() && ['wait', 'book', 'two', 'renraku', 'mendan', 'code'].indexOf(goP) >= 0) { try { dkGo(goP); } catch (_) {} }
   }catch(e){ showError('通信がうまくいきませんでした。もう一度お試しください。'); }
 }
 if (QS.get('pass') || QS.get('t')) webBoot();
